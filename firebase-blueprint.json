@@ -1,0 +1,430 @@
+{
+  "entities": {
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Trusted role registry for admins, managers, and meal distributors.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "manager", "distributor"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated user profile linking Auth UID to role and optional worker profile.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "manager", "distributor", "worker"] },
+        "workerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "FoodPackage": {
+      "title": "FoodPackage",
+      "description": "Configurable food subscription package managed by admins.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "nameBn": { "type": "string", "maxLength": 160 },
+        "durationType": { "type": "string", "enum": ["15_days", "30_days", "1_month", "custom"] },
+        "durationDays": { "type": "integer" },
+        "mealPlan": { "type": "string", "enum": ["breakfast", "lunch", "dinner", "breakfast_lunch", "lunch_dinner", "all_meals"] },
+        "mealsPerDay": { "type": "integer" },
+        "totalMeals": { "type": "integer" },
+        "priceAed": { "type": "number" },
+        "description": { "type": "string", "maxLength": 400 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "durationType", "durationDays", "mealPlan", "mealsPerDay", "totalMeals", "priceAed", "active", "createdAt", "updatedAt"]
+    },
+    "Worker": {
+      "title": "Worker",
+      "description": "Enterprise worker catering registration and active subscription summary. Sensitive PII photos and full Emirates ID are stored in workers/{workerId}/private/kyc.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "employeeId": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "roomNumber": { "type": "string", "maxLength": 30 },
+        "villaNumber": { "type": "string", "maxLength": 30 },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "department": { "type": "string", "maxLength": 80 },
+        "designation": { "type": "string", "maxLength": 80 },
+        "nationality": { "type": "string", "maxLength": 60 },
+        "joiningDate": { "type": "string", "maxLength": 20 },
+        "emiratesIdLast4": { "type": "string", "maxLength": 4 },
+        "applicationStatus": { "type": "string", "enum": ["pending", "approved", "rejected", "correction_requested", "suspended"] },
+        "reviewNotes": { "type": "string", "maxLength": 500 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "hasProfilePhoto": { "type": "boolean" },
+        "hasEidFront": { "type": "boolean" },
+        "hasEidBack": { "type": "boolean" },
+        "qrToken": { "type": "string", "maxLength": 80 },
+        "activeSubscriptionId": { "type": "string", "maxLength": 128 },
+        "activePackageId": { "type": "string", "maxLength": 128 },
+        "activePackageName": { "type": "string", "maxLength": 120 },
+        "activeMealPlan": { "type": "string", "maxLength": 40 },
+        "subscriptionStartDate": { "type": "string", "maxLength": 20 },
+        "subscriptionEndDate": { "type": "string", "maxLength": 20 },
+        "subscriptionStatus": { "type": "string", "enum": ["inactive", "active", "expired", "suspended"] },
+        "totalPaidAed": { "type": "number" },
+        "lastMealDate": { "type": "string", "maxLength": 20 },
+        "lastMealType": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid", "fullName", "employeeId", "phone", "roomNumber", "villaNumber",
+        "companyName", "department", "designation", "nationality", "joiningDate",
+        "emiratesIdLast4", "applicationStatus", "subscriptionStatus", "totalPaidAed",
+        "hasProfilePhoto", "hasEidFront", "hasEidBack", "createdAt", "updatedAt"
+      ]
+    },
+    "WorkerKyc": {
+      "title": "WorkerKyc",
+      "description": "PII-isolated identity document containing full Emirates ID number and compressed photo thumbnails.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "emiratesIdNumber": { "type": "string", "maxLength": 24 },
+        "profilePhotoData": { "type": "string", "maxLength": 180000 },
+        "eidFrontData": { "type": "string", "maxLength": 220000 },
+        "eidBackData": { "type": "string", "maxLength": 220000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "emiratesIdNumber", "updatedAt"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Worker food subscription record linked to a food package.",
+      "type": "object",
+      "properties": {
+        "workerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workerName": { "type": "string", "maxLength": 120 },
+        "employeeId": { "type": "string", "maxLength": 40 },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "packageId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "packageName": { "type": "string", "maxLength": 120 },
+        "durationType": { "type": "string", "enum": ["15_days", "30_days", "1_month", "custom"] },
+        "durationDays": { "type": "integer" },
+        "mealPlan": { "type": "string", "enum": ["breakfast", "lunch", "dinner", "breakfast_lunch", "lunch_dinner", "all_meals"] },
+        "mealsPerDay": { "type": "integer" },
+        "totalMeals": { "type": "integer" },
+        "mealsConsumed": { "type": "integer" },
+        "priceAed": { "type": "number" },
+        "amountPaidAed": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "partial", "paid"] },
+        "status": { "type": "string", "enum": ["pending", "active", "expired", "cancelled", "suspended"] },
+        "startDate": { "type": "string", "maxLength": 20 },
+        "endDate": { "type": "string", "maxLength": 20 },
+        "activatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "workerId", "workerName", "employeeId", "ownerUid", "packageId", "packageName",
+        "durationType", "durationDays", "mealPlan", "mealsPerDay", "totalMeals",
+        "mealsConsumed", "priceAed", "amountPaidAed", "paymentStatus", "status",
+        "startDate", "endDate", "createdAt", "updatedAt"
+      ]
+    },
+    "MealLog": {
+      "title": "MealLog",
+      "description": "Automatic meal distribution record. Deterministic ID {workerId}_{dateKey}_{mealType} guarantees zero duplicate meals.",
+      "type": "object",
+      "properties": {
+        "workerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workerName": { "type": "string", "maxLength": 120 },
+        "employeeId": { "type": "string", "maxLength": 40 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "villaNumber": { "type": "string", "maxLength": 30 },
+        "roomNumber": { "type": "string", "maxLength": 30 },
+        "subscriptionId": { "type": "string", "maxLength": 128 },
+        "mealPlan": { "type": "string", "maxLength": 40 },
+        "dateKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "mealType": { "type": "string", "enum": ["breakfast", "lunch", "dinner"] },
+        "servedByUid": { "type": "string", "maxLength": 128 },
+        "servedByName": { "type": "string", "maxLength": 120 },
+        "method": { "type": "string", "enum": ["qr_scan", "manual_id"] },
+        "servedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workerId", "workerName", "employeeId", "ownerUid", "subscriptionId", "mealPlan", "dateKey", "mealType", "servedByUid", "method", "servedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Payment ledger record tied to a worker subscription.",
+      "type": "object",
+      "properties": {
+        "workerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workerName": { "type": "string", "maxLength": 120 },
+        "employeeId": { "type": "string", "maxLength": 40 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "subscriptionId": { "type": "string", "maxLength": 128 },
+        "packageName": { "type": "string", "maxLength": 120 },
+        "amountAed": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "bank_transfer", "payroll_deduction", "card"] },
+        "receiptNumber": { "type": "string", "maxLength": 60 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "recordedByUid": { "type": "string", "maxLength": 128 },
+        "paymentDate": { "type": "string", "maxLength": 20 },
+        "monthKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}$", "maxLength": 7 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workerId", "workerName", "employeeId", "ownerUid", "subscriptionId", "packageName", "amountAed", "paymentMethod", "receiptNumber", "recordedByUid", "paymentDate", "monthKey", "createdAt"]
+    },
+    "StockItem": {
+      "title": "StockItem",
+      "description": "Kitchen food stock and inventory item.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["grains", "protein", "produce", "dairy", "spices", "beverages", "packaging"] },
+        "unit": { "type": "string", "maxLength": 20 },
+        "quantity": { "type": "number" },
+        "minThreshold": { "type": "number" },
+        "unitCostAed": { "type": "number" },
+        "supplier": { "type": "string", "maxLength": 120 },
+        "lastRestocked": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "unit", "quantity", "minThreshold", "unitCostAed", "createdAt", "updatedAt"]
+    },
+    "DailyStat": {
+      "title": "DailyStat",
+      "description": "Pre-aggregated daily meal counts and revenue for dashboard scale.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "breakfastCount": { "type": "integer" },
+        "lunchCount": { "type": "integer" },
+        "dinnerCount": { "type": "integer" },
+        "totalMeals": { "type": "integer" },
+        "revenueAed": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dateKey", "breakfastCount", "lunchCount", "dinnerCount", "totalMeals", "revenueAed", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily meal attendance summary per worker.",
+      "type": "object",
+      "properties": {
+        "workerId": { "type": "string", "maxLength": 128 },
+        "workerName": { "type": "string", "maxLength": 120 },
+        "employeeId": { "type": "string", "maxLength": 40 },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "department": { "type": "string", "maxLength": 80 },
+        "dateKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "breakfast": { "type": "boolean" },
+        "lunch": { "type": "boolean" },
+        "dinner": { "type": "boolean" },
+        "mealsTaken": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workerId", "workerName", "employeeId", "dateKey", "breakfast", "lunch", "dinner", "mealsTaken", "updatedAt"]
+    },
+    "DashboardCounter": {
+      "title": "DashboardCounter",
+      "description": "Global summary counters for fast dashboard rendering at 4,000+ worker scale.",
+      "type": "object",
+      "properties": {
+        "totalWorkers": { "type": "integer" },
+        "pendingCount": { "type": "integer" },
+        "approvedCount": { "type": "integer" },
+        "rejectedCount": { "type": "integer" },
+        "correctionCount": { "type": "integer" },
+        "suspendedCount": { "type": "integer" },
+        "activeSubscriptions": { "type": "integer" },
+        "totalRevenueAed": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["totalWorkers", "pendingCount", "approvedCount", "rejectedCount", "correctionCount", "suspendedCount", "activeSubscriptions", "totalRevenueAed", "updatedAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Global catering configuration including worker registration form controls, meal schedules, billing preferences, and alert defaults.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "maxLength": 80 },
+        "campLocation": { "type": "string", "maxLength": 160 },
+        "supportContact": { "type": "string", "maxLength": 40 },
+        "currency": { "type": "string", "maxLength": 10 },
+        "defaultLang": { "type": "string", "enum": ["en", "bn"] },
+        "breakfastStart": { "type": "string", "maxLength": 10 },
+        "breakfastEnd": { "type": "string", "maxLength": 10 },
+        "lunchStart": { "type": "string", "maxLength": 10 },
+        "lunchEnd": { "type": "string", "maxLength": 10 },
+        "dinnerStart": { "type": "string", "maxLength": 10 },
+        "dinnerEnd": { "type": "string", "maxLength": 10 },
+        "allowProxyPickup": { "type": "boolean" },
+        "autoDetectMealType": { "type": "boolean" },
+        "strictQrOnly": { "type": "boolean" },
+        "showDueWarningAtCounter": { "type": "boolean" },
+        "requirePaymentOnApproval": { "type": "boolean" },
+        "autoQrOnApproval": { "type": "boolean" },
+        "defaultPaymentMethod": { "type": "string", "enum": ["cash", "bank_transfer", "payroll_deduction", "card"] },
+        "receiptPrefix": { "type": "string", "maxLength": 16 },
+        "expiryReminderDays": { "type": "integer" },
+        "lowStockAlertEnabled": { "type": "boolean" },
+        "pendingBadgeEnabled": { "type": "boolean" },
+        "workerForm": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "brandName", "campLocation", "supportContact", "currency", "defaultLang",
+        "breakfastStart", "breakfastEnd", "lunchStart", "lunchEnd", "dinnerStart", "dinnerEnd",
+        "allowProxyPickup", "autoDetectMealType", "strictQrOnly", "showDueWarningAtCounter",
+        "requirePaymentOnApproval", "autoQrOnApproval", "defaultPaymentMethod", "receiptPrefix",
+        "expiryReminderDays", "lowStockAlertEnabled", "pendingBadgeEnabled", "workerForm", "updatedAt"
+      ]
+    },
+    "KitchenConfig": {
+      "title": "KitchenConfig",
+      "description": "Live admin-configured meal prices (AED), work locations, and branding for the AL WAFA STER Online Kitchen Meal Request Form.",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "companySubtitle": { "type": "string", "maxLength": 160 },
+        "tagline": { "type": "string", "maxLength": 140 },
+        "formTitle": { "type": "string", "maxLength": 120 },
+        "currency": { "type": "string", "maxLength": 10 },
+        "breakfastPriceAed": { "type": "number" },
+        "lunchPriceAed": { "type": "number" },
+        "dinnerPriceAed": { "type": "number" },
+        "workLocations": { "type": "array" },
+        "buildingOptions": { "type": "array" },
+        "roomOptions": { "type": "array" },
+        "emiratesIdRequired": { "type": "boolean" },
+        "companyNameRequired": { "type": "boolean" },
+        "emiratesIdPhotoVisible": { "type": "boolean" },
+        "emiratesIdPhotoRequired": { "type": "boolean" },
+        "rulesEnabled": { "type": "boolean" },
+        "rulesTitle": { "type": "string", "maxLength": 120 },
+        "rulesText": { "type": "string", "maxLength": 2000 },
+        "formEnabled": { "type": "boolean" },
+        "declarationText": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "companyName", "companySubtitle", "tagline", "formTitle", "currency",
+        "breakfastPriceAed", "lunchPriceAed", "dinnerPriceAed", "workLocations",
+        "formEnabled", "declarationText", "updatedAt"
+      ]
+    },
+    "MealRequest": {
+      "title": "MealRequest",
+      "description": "Submitted employee application from the AL WAFA STER Online Kitchen Meal Request Form.",
+      "type": "object",
+      "properties": {
+        "employeeName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "nationality": { "type": "string", "maxLength": 60 },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "staffId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "emiratesId": { "type": "string", "maxLength": 24 },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "otherLocation": { "type": "string", "maxLength": 120 },
+        "buildingFlat": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "roomNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "startDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "endDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "requestType": { "type": "string", "enum": ["kitchen_meal", "other"] },
+        "otherRequestDetails": { "type": "string", "maxLength": 300 },
+        "breakfast": { "type": "boolean" },
+        "lunch": { "type": "boolean" },
+        "dinner": { "type": "boolean" },
+        "breakfastPriceAed": { "type": "number" },
+        "lunchPriceAed": { "type": "number" },
+        "dinnerPriceAed": { "type": "number" },
+        "totalAmountAed": { "type": "number" },
+        "declarationAccepted": { "type": "boolean" },
+        "photoData": { "type": "string", "maxLength": 180000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "completed"] },
+        "adminNotes": { "type": "string", "maxLength": 400 },
+        "submittedDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "employeeName", "phone", "staffId", "location", "buildingFlat", "roomNumber",
+        "startDate", "requestType", "breakfast", "lunch", "dinner",
+        "breakfastPriceAed", "lunchPriceAed", "dinnerPriceAed", "totalAmountAed",
+        "declarationAccepted", "status", "submittedDate", "createdAt", "updatedAt"
+      ]
+    },
+    "WorkerPortalRequest": {
+      "title": "WorkerPortalRequest",
+      "description": "Public QR self-service worker request to pause meals, restart meals, or submit a complaint (no login required to create; staff/admin read only).",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["pause_meal", "restart_meal", "complaint"] },
+        "employeeName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "staffId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "breakfast": { "type": "boolean" },
+        "lunch": { "type": "boolean" },
+        "dinner": { "type": "boolean" },
+        "effectiveDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "returnDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "category": { "type": "string", "maxLength": 60 },
+        "message": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["pending", "approved", "resolved", "rejected"] },
+        "adminNotes": { "type": "string", "maxLength": 400 },
+        "submittedDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "type", "employeeName", "staffId", "phone", "status", "submittedDate", "createdAt", "updatedAt"
+      ]
+    },
+    "AdminLock": {
+      "title": "AdminLock",
+      "description": "PBKDF2-SHA256 salted credential hash for optional second-step admin panel unlock (strictly staff read, admin write, zero public access).",
+      "type": "object",
+      "properties": {
+        "adminName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "saltHex": { "type": "string", "minLength": 32, "maxLength": 32, "pattern": "^[a-f0-9]+$" },
+        "hashHex": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]+$" },
+        "iterations": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminName", "saltHex", "hashHex", "iterations", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": { "schema": "AdminMember", "description": "RBAC admin, manager, and distributor assignments." },
+    "/users/{uid}": { "schema": "UserAccount", "description": "Authenticated user account metadata." },
+    "/packages/{packageId}": { "schema": "FoodPackage", "description": "Configurable food subscription packages." },
+    "/workers/{workerId}": { "schema": "Worker", "description": "Worker applications and approved worker directory." },
+    "/workers/{workerId}/private/kyc": { "schema": "WorkerKyc", "description": "PII-isolated full Emirates ID and compressed document images." },
+    "/subscriptions/{subscriptionId}": { "schema": "Subscription", "description": "Worker food subscriptions." },
+    "/mealLogs/{logId}": { "schema": "MealLog", "description": "Deterministic meal distribution ledger preventing duplicate meals." },
+    "/payments/{paymentId}": { "schema": "Payment", "description": "Payment receipts and revenue records." },
+    "/stockItems/{itemId}": { "schema": "StockItem", "description": "Kitchen inventory and food stock." },
+    "/dailyStats/{dateKey}": { "schema": "DailyStat", "description": "Daily meal and revenue aggregates." },
+    "/attendance/{attendanceId}": { "schema": "AttendanceRecord", "description": "Worker daily catering attendance." },
+    "/counters/dashboard": { "schema": "DashboardCounter", "description": "Global dashboard summary counters." },
+    "/settings/global": { "schema": "AppSettings", "description": "Global app and worker registration form settings." },
+    "/settings/kitchen": { "schema": "KitchenConfig", "description": "Live meal prices and work locations for the Kitchen Meal Request Form." },
+    "/settings/adminLock": { "schema": "AdminLock", "description": "Protected salted hash for second-step admin panel lock (staff read, admin write only)." },
+    "/mealRequests/{requestId}": { "schema": "MealRequest", "description": "Submitted employee kitchen meal request applications (admin/staff read only)." },
+    "/workerRequests/{requestId}": { "schema": "WorkerPortalRequest", "description": "Public QR worker pause/restart meal requests and complaints (admin/staff read only)." }
+  }
+}

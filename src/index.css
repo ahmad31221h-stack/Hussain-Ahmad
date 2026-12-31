@@ -1,0 +1,200 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", "Noto Sans Bengali", system-ui, sans-serif;
+  --font-sans: "DM Sans", "Noto Sans Bengali", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: #f8fafc;
+    color: #0f172a;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  html.dark body {
+    background-color: #020617;
+    color: #f1f5f9;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Dark theme optical pairing for native form controls and tables */
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #0f172a;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b;
+}
+
+/* Preserve crisp corporate light form controls inside the paper meal request form */
+html.dark .light-form input,
+html.dark .light-form select,
+html.dark .light-form textarea {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+  color-scheme: light;
+}
+
+html.dark .light-form input::placeholder,
+html.dark .light-form textarea::placeholder {
+  color: #94a3b8;
+}
+
+html.dark .light-form select:disabled {
+  background-color: #f1f5f9;
+  color: #94a3b8;
+}
+
+/* Keep the subtle Nationality dropdown under Employee Name crisp in both themes */
+html.dark .light-form select.nat-select,
+.light-form select.nat-select {
+  background-color: transparent;
+  border: 0;
+  color: #0a3b7a;
+}
+
+html.dark .light-form select.nat-select[data-empty="true"],
+.light-form select.nat-select[data-empty="true"] {
+  color: #94a3b8;
+}
+
+html.dark .light-form select.nat-select:focus,
+.light-form select.nat-select:focus {
+  background-color: #f4f8fd;
+}
+
+/* Sleek translucent scrollbar inside royal-blue sidebar */
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(147, 197, 253, 0.25) transparent;
+}
+.sidebar-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(147, 197, 253, 0.22);
+  border-radius: 9999px;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(147, 197, 253, 0.42);
+}
+
+@keyframes rulePageEnter {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes ruleCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ruleImgFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes ruleArrowNudge {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+}
+
+.rule-page-enter {
+  animation: rulePageEnter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rule-card-enter {
+  animation: ruleCardEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rule-img-float {
+  animation: ruleImgFloat 3.4s ease-in-out infinite;
+}
+
+.rule-arrow-nudge {
+  animation: ruleArrowNudge 1.4s ease-in-out infinite;
+}
+
+@keyframes fieldAttentionBounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  20% {
+    transform: translateY(-7px);
+  }
+  40% {
+    transform: translateY(5px);
+  }
+  60% {
+    transform: translateY(-5px);
+  }
+  80% {
+    transform: translateY(3px);
+  }
+}
+
+.field-attention-bounce {
+  animation: fieldAttentionBounce 650ms cubic-bezier(0.36, 0.07, 0.19, 0.97) 2;
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.25), 0 8px 20px rgba(225, 29, 72, 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rule-page-enter,
+  .rule-card-enter,
+  .rule-img-float,
+  .rule-arrow-nudge,
+  .field-attention-bounce {
+    animation: none !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

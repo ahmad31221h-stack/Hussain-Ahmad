@@ -1,0 +1,6 @@
+{
+  "name": "MesaPro Catering Management System",
+  "description": "Enterprise catering, worker registration, food subscription, approval workflow, QR meal distribution, payment, and stock management platform.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

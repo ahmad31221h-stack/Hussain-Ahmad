@@ -1,0 +1,822 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrapAdmin() {
+      return isVerified() && request.auth.token.email == 'hussainahmad13122@gmail.com';
+    }
+
+    function hasAdminDoc() {
+      return isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function adminRole() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role;
+    }
+
+    function isAdminActive() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (hasAdminDoc() && isAdminActive() && adminRole() in ['super_admin', 'admin']);
+    }
+
+    function isManager() {
+      return isAdmin() || (hasAdminDoc() && isAdminActive() && adminRole() == 'manager');
+    }
+
+    function isStaff() {
+      return isManager() || (hasAdminDoc() && isAdminActive() && adminRole() == 'distributor');
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAdminMember(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['super_admin', 'admin', 'manager', 'distributor']
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'workerId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['admin', 'manager', 'distributor', 'worker']
+        && isOptString(data, 'workerId', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPackage(data) {
+      return data.keys().hasAll(['name', 'durationType', 'durationDays', 'mealPlan', 'mealsPerDay', 'totalMeals', 'priceAed', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'nameBn', 'durationType', 'durationDays', 'mealPlan', 'mealsPerDay', 'totalMeals', 'priceAed', 'description', 'active', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && isOptString(data, 'nameBn', 160)
+        && data.durationType in ['15_days', '30_days', '1_month', 'custom']
+        && data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 366
+        && data.mealPlan in ['breakfast', 'lunch', 'dinner', 'breakfast_lunch', 'lunch_dinner', 'all_meals']
+        && data.mealsPerDay is int && data.mealsPerDay >= 1 && data.mealsPerDay <= 3
+        && data.totalMeals is int && data.totalMeals >= 1 && data.totalMeals <= 1100
+        && data.priceAed is number && data.priceAed >= 0 && data.priceAed <= 50000
+        && isOptString(data, 'description', 400)
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorker(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'fullName', 'employeeId', 'phone', 'roomNumber', 'villaNumber',
+          'companyName', 'department', 'designation', 'nationality', 'joiningDate',
+          'emiratesIdLast4', 'applicationStatus', 'subscriptionStatus', 'totalPaidAed',
+          'hasProfilePhoto', 'hasEidFront', 'hasEidBack', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'fullName', 'employeeId', 'phone', 'roomNumber', 'villaNumber',
+          'companyName', 'projectName', 'department', 'designation', 'nationality', 'joiningDate',
+          'emiratesIdLast4', 'applicationStatus', 'reviewNotes', 'reviewedBy',
+          'hasProfilePhoto', 'hasEidFront', 'hasEidBack', 'qrToken',
+          'activeSubscriptionId', 'activePackageId', 'activePackageName', 'activeMealPlan',
+          'subscriptionStartDate', 'subscriptionEndDate', 'subscriptionStatus',
+          'totalPaidAed', 'lastMealDate', 'lastMealType', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && data.employeeId is string && data.employeeId.size() >= 2 && data.employeeId.size() <= 40 && data.employeeId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 30
+        && data.roomNumber is string && data.roomNumber.size() <= 30
+        && data.villaNumber is string && data.villaNumber.size() <= 30
+        && data.companyName is string && data.companyName.size() <= 120
+        && isOptString(data, 'projectName', 100)
+        && data.department is string && data.department.size() <= 80
+        && data.designation is string && data.designation.size() <= 80
+        && data.nationality is string && data.nationality.size() <= 60
+        && data.joiningDate is string && data.joiningDate.size() <= 20
+        && data.emiratesIdLast4 is string && data.emiratesIdLast4.size() <= 4
+        && data.applicationStatus in ['pending', 'approved', 'rejected', 'correction_requested', 'suspended']
+        && isOptString(data, 'reviewNotes', 500)
+        && isOptString(data, 'reviewedBy', 128)
+        && data.hasProfilePhoto is bool
+        && data.hasEidFront is bool
+        && data.hasEidBack is bool
+        && isOptString(data, 'qrToken', 80)
+        && isOptString(data, 'activeSubscriptionId', 128)
+        && isOptString(data, 'activePackageId', 128)
+        && isOptString(data, 'activePackageName', 120)
+        && isOptString(data, 'activeMealPlan', 40)
+        && isOptString(data, 'subscriptionStartDate', 20)
+        && isOptString(data, 'subscriptionEndDate', 20)
+        && data.subscriptionStatus in ['inactive', 'active', 'expired', 'suspended']
+        && data.totalPaidAed is number && data.totalPaidAed >= 0 && data.totalPaidAed <= 1000000
+        && isOptString(data, 'lastMealDate', 20)
+        && isOptString(data, 'lastMealType', 20)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkerKyc(data) {
+      return data.keys().hasAll(['ownerUid', 'emiratesIdNumber', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'emiratesIdNumber', 'profilePhotoData', 'eidFrontData', 'eidBackData', 'updatedAt'])
+        && isValidId(data.ownerUid)
+        && data.emiratesIdNumber is string && data.emiratesIdNumber.size() <= 24
+        && isOptString(data, 'profilePhotoData', 180000)
+        && isOptString(data, 'eidFrontData', 220000)
+        && isOptString(data, 'eidBackData', 220000)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubscription(data) {
+      return data.keys().hasAll([
+          'workerId', 'workerName', 'employeeId', 'ownerUid', 'packageId', 'packageName',
+          'durationType', 'durationDays', 'mealPlan', 'mealsPerDay', 'totalMeals',
+          'mealsConsumed', 'priceAed', 'amountPaidAed', 'paymentStatus', 'status',
+          'startDate', 'endDate', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'workerId', 'workerName', 'employeeId', 'ownerUid', 'packageId', 'packageName',
+          'durationType', 'durationDays', 'mealPlan', 'mealsPerDay', 'totalMeals',
+          'mealsConsumed', 'priceAed', 'amountPaidAed', 'paymentStatus', 'status',
+          'startDate', 'endDate', 'activatedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.workerId)
+        && data.workerName is string && data.workerName.size() >= 1 && data.workerName.size() <= 120
+        && data.employeeId is string && data.employeeId.size() >= 1 && data.employeeId.size() <= 40
+        && isValidId(data.ownerUid)
+        && isValidId(data.packageId)
+        && data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 120
+        && data.durationType in ['15_days', '30_days', '1_month', 'custom']
+        && data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 366
+        && data.mealPlan in ['breakfast', 'lunch', 'dinner', 'breakfast_lunch', 'lunch_dinner', 'all_meals']
+        && data.mealsPerDay is int && data.mealsPerDay >= 1 && data.mealsPerDay <= 3
+        && data.totalMeals is int && data.totalMeals >= 1 && data.totalMeals <= 1100
+        && data.mealsConsumed is int && data.mealsConsumed >= 0 && data.mealsConsumed <= 1100
+        && data.priceAed is number && data.priceAed >= 0 && data.priceAed <= 50000
+        && data.amountPaidAed is number && data.amountPaidAed >= 0 && data.amountPaidAed <= 50000
+        && data.paymentStatus in ['unpaid', 'partial', 'paid']
+        && data.status in ['pending', 'active', 'expired', 'cancelled', 'suspended']
+        && data.startDate is string && data.startDate.size() <= 20
+        && data.endDate is string && data.endDate.size() <= 20
+        && isOptString(data, 'activatedBy', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMealLog(data) {
+      return data.keys().hasAll([
+          'workerId', 'workerName', 'employeeId', 'ownerUid', 'subscriptionId',
+          'mealPlan', 'dateKey', 'mealType', 'servedByUid', 'method', 'servedAt'
+        ])
+        && data.keys().hasOnly([
+          'workerId', 'workerName', 'employeeId', 'ownerUid', 'companyName',
+          'villaNumber', 'roomNumber', 'subscriptionId', 'mealPlan', 'dateKey',
+          'mealType', 'servedByUid', 'servedByName', 'method',
+          'collectedByWorkerId', 'collectedByEmployeeId', 'collectedByName', 'servedAt'
+        ])
+        && isValidId(data.workerId)
+        && data.workerName is string && data.workerName.size() <= 120
+        && data.employeeId is string && data.employeeId.size() <= 40
+        && isValidId(data.ownerUid)
+        && isOptString(data, 'companyName', 120)
+        && isOptString(data, 'villaNumber', 30)
+        && isOptString(data, 'roomNumber', 30)
+        && isValidId(data.subscriptionId)
+        && data.mealPlan is string && data.mealPlan.size() <= 40
+        && data.dateKey is string && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.mealType in ['breakfast', 'lunch', 'dinner']
+        && isValidId(data.servedByUid)
+        && data.servedByUid == request.auth.uid
+        && isOptString(data, 'servedByName', 120)
+        && data.method in ['qr_scan', 'manual_id']
+        && isOptString(data, 'collectedByWorkerId', 128)
+        && isOptString(data, 'collectedByEmployeeId', 40)
+        && isOptString(data, 'collectedByName', 120)
+        && data.servedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll([
+          'workerId', 'workerName', 'employeeId', 'ownerUid', 'subscriptionId',
+          'packageName', 'amountAed', 'paymentMethod', 'receiptNumber',
+          'recordedByUid', 'paymentDate', 'monthKey', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'workerId', 'workerName', 'employeeId', 'ownerUid', 'subscriptionId',
+          'packageName', 'amountAed', 'paymentMethod', 'receiptNumber', 'notes',
+          'recordedByUid', 'paymentDate', 'monthKey', 'createdAt'
+        ])
+        && isValidId(data.workerId)
+        && data.workerName is string && data.workerName.size() <= 120
+        && data.employeeId is string && data.employeeId.size() <= 40
+        && isValidId(data.ownerUid)
+        && isValidId(data.subscriptionId)
+        && data.packageName is string && data.packageName.size() <= 120
+        && data.amountAed is number && data.amountAed > 0 && data.amountAed <= 50000
+        && data.paymentMethod in ['cash', 'bank_transfer', 'payroll_deduction', 'card']
+        && data.receiptNumber is string && data.receiptNumber.size() >= 2 && data.receiptNumber.size() <= 60
+        && isOptString(data, 'notes', 300)
+        && isValidId(data.recordedByUid)
+        && data.recordedByUid == request.auth.uid
+        && data.paymentDate is string && data.paymentDate.size() <= 20
+        && data.monthKey is string && data.monthKey.matches('^\\d{4}-\\d{2}$')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStockItem(data) {
+      return data.keys().hasAll(['name', 'category', 'unit', 'quantity', 'minThreshold', 'unitCostAed', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'category', 'unit', 'quantity', 'minThreshold', 'unitCostAed', 'supplier', 'lastRestocked', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.category in ['grains', 'protein', 'produce', 'dairy', 'spices', 'beverages', 'packaging']
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20
+        && data.quantity is number && data.quantity >= 0 && data.quantity <= 1000000
+        && data.minThreshold is number && data.minThreshold >= 0 && data.minThreshold <= 100000
+        && data.unitCostAed is number && data.unitCostAed >= 0 && data.unitCostAed <= 100000
+        && isOptString(data, 'supplier', 120)
+        && isOptString(data, 'lastRestocked', 20)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyStat(data) {
+      return data.keys().hasAll(['dateKey', 'breakfastCount', 'lunchCount', 'dinnerCount', 'totalMeals', 'revenueAed', 'updatedAt'])
+        && data.keys().hasOnly(['dateKey', 'breakfastCount', 'lunchCount', 'dinnerCount', 'totalMeals', 'revenueAed', 'updatedAt'])
+        && data.dateKey is string && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.breakfastCount is int && data.breakfastCount >= 0
+        && data.lunchCount is int && data.lunchCount >= 0
+        && data.dinnerCount is int && data.dinnerCount >= 0
+        && data.totalMeals is int && data.totalMeals >= 0
+        && data.revenueAed is number && data.revenueAed >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['workerId', 'workerName', 'employeeId', 'dateKey', 'breakfast', 'lunch', 'dinner', 'mealsTaken', 'updatedAt'])
+        && data.keys().hasOnly(['workerId', 'workerName', 'employeeId', 'companyName', 'department', 'dateKey', 'breakfast', 'lunch', 'dinner', 'mealsTaken', 'updatedAt'])
+        && isValidId(data.workerId)
+        && data.workerName is string && data.workerName.size() <= 120
+        && data.employeeId is string && data.employeeId.size() <= 40
+        && isOptString(data, 'companyName', 120)
+        && isOptString(data, 'department', 80)
+        && data.dateKey is string && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.breakfast is bool
+        && data.lunch is bool
+        && data.dinner is bool
+        && data.mealsTaken is int && data.mealsTaken >= 0 && data.mealsTaken <= 3
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDashboardCounter(data) {
+      return data.keys().hasAll([
+          'totalWorkers', 'pendingCount', 'approvedCount', 'rejectedCount',
+          'correctionCount', 'suspendedCount', 'activeSubscriptions', 'totalRevenueAed', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'totalWorkers', 'pendingCount', 'approvedCount', 'rejectedCount',
+          'correctionCount', 'suspendedCount', 'activeSubscriptions', 'totalRevenueAed', 'updatedAt'
+        ])
+        && data.totalWorkers is int && data.totalWorkers >= 0
+        && data.pendingCount is int && data.pendingCount >= 0
+        && data.approvedCount is int && data.approvedCount >= 0
+        && data.rejectedCount is int && data.rejectedCount >= 0
+        && data.correctionCount is int && data.correctionCount >= 0
+        && data.suspendedCount is int && data.suspendedCount >= 0
+        && data.activeSubscriptions is int && data.activeSubscriptions >= 0
+        && data.totalRevenueAed is number && data.totalRevenueAed >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkerFormSettings(f) {
+      return f is map
+        && f.keys().hasAll([
+          'enabled', 'closedMessage', 'titleEn', 'titleBn', 'subtitleEn', 'subtitleBn',
+          'noticeText', 'projectPresets', 'villaPresets', 'allowCustomPackage', 'showQrBanner',
+          'showEid', 'requireEid', 'showVilla', 'requireVilla', 'showRoom', 'requireRoom',
+          'showCompany', 'requireCompany', 'showProject', 'requireProject',
+          'showDepartment', 'requireDepartment', 'showDesignation', 'requireDesignation',
+          'showNationality', 'requireNationality', 'showJoiningDate', 'requireJoiningDate',
+          'showProfilePhoto', 'requireProfilePhoto', 'showEidFront', 'requireEidFront',
+          'showEidBack', 'requireEidBack'
+        ])
+        && f.keys().hasOnly([
+          'enabled', 'closedMessage', 'titleEn', 'titleBn', 'subtitleEn', 'subtitleBn',
+          'noticeText', 'projectPresets', 'villaPresets', 'allowCustomPackage', 'showQrBanner',
+          'showEid', 'requireEid', 'showVilla', 'requireVilla', 'showRoom', 'requireRoom',
+          'showCompany', 'requireCompany', 'showProject', 'requireProject',
+          'showDepartment', 'requireDepartment', 'showDesignation', 'requireDesignation',
+          'showNationality', 'requireNationality', 'showJoiningDate', 'requireJoiningDate',
+          'showProfilePhoto', 'requireProfilePhoto', 'showEidFront', 'requireEidFront',
+          'showEidBack', 'requireEidBack'
+        ])
+        && f.enabled is bool
+        && f.closedMessage is string && f.closedMessage.size() <= 400
+        && f.titleEn is string && f.titleEn.size() <= 140
+        && f.titleBn is string && f.titleBn.size() <= 200
+        && f.subtitleEn is string && f.subtitleEn.size() <= 500
+        && f.subtitleBn is string && f.subtitleBn.size() <= 600
+        && f.noticeText is string && f.noticeText.size() <= 500
+        && f.projectPresets is list && f.projectPresets.size() <= 20 && (f.projectPresets.size() == 0 || f.projectPresets[0] is string)
+        && f.villaPresets is list && f.villaPresets.size() <= 30 && (f.villaPresets.size() == 0 || f.villaPresets[0] is string)
+        && f.allowCustomPackage is bool
+        && f.showQrBanner is bool
+        && f.showEid is bool && f.requireEid is bool
+        && f.showVilla is bool && f.requireVilla is bool
+        && f.showRoom is bool && f.requireRoom is bool
+        && f.showCompany is bool && f.requireCompany is bool
+        && f.showProject is bool && f.requireProject is bool
+        && f.showDepartment is bool && f.requireDepartment is bool
+        && f.showDesignation is bool && f.requireDesignation is bool
+        && f.showNationality is bool && f.requireNationality is bool
+        && f.showJoiningDate is bool && f.requireJoiningDate is bool
+        && f.showProfilePhoto is bool && f.requireProfilePhoto is bool
+        && f.showEidFront is bool && f.requireEidFront is bool
+        && f.showEidBack is bool && f.requireEidBack is bool;
+    }
+
+    function isValidAppSettings(data) {
+      return data.keys().hasAll([
+          'brandName', 'campLocation', 'supportContact', 'currency', 'defaultLang',
+          'breakfastStart', 'breakfastEnd', 'lunchStart', 'lunchEnd', 'dinnerStart', 'dinnerEnd',
+          'allowProxyPickup', 'autoDetectMealType', 'strictQrOnly', 'showDueWarningAtCounter',
+          'requirePaymentOnApproval', 'autoQrOnApproval', 'defaultPaymentMethod', 'receiptPrefix',
+          'expiryReminderDays', 'lowStockAlertEnabled', 'pendingBadgeEnabled', 'workerForm', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'brandName', 'campLocation', 'supportContact', 'currency', 'defaultLang',
+          'breakfastStart', 'breakfastEnd', 'lunchStart', 'lunchEnd', 'dinnerStart', 'dinnerEnd',
+          'allowProxyPickup', 'autoDetectMealType', 'strictQrOnly', 'showDueWarningAtCounter',
+          'requirePaymentOnApproval', 'autoQrOnApproval', 'defaultPaymentMethod', 'receiptPrefix',
+          'expiryReminderDays', 'lowStockAlertEnabled', 'pendingBadgeEnabled', 'workerForm', 'updatedAt'
+        ])
+        && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 80
+        && data.campLocation is string && data.campLocation.size() <= 160
+        && data.supportContact is string && data.supportContact.size() <= 40
+        && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 10
+        && data.defaultLang in ['en', 'bn']
+        && data.breakfastStart is string && data.breakfastStart.size() <= 10
+        && data.breakfastEnd is string && data.breakfastEnd.size() <= 10
+        && data.lunchStart is string && data.lunchStart.size() <= 10
+        && data.lunchEnd is string && data.lunchEnd.size() <= 10
+        && data.dinnerStart is string && data.dinnerStart.size() <= 10
+        && data.dinnerEnd is string && data.dinnerEnd.size() <= 10
+        && data.allowProxyPickup is bool
+        && data.autoDetectMealType is bool
+        && data.strictQrOnly is bool
+        && data.showDueWarningAtCounter is bool
+        && data.requirePaymentOnApproval is bool
+        && data.autoQrOnApproval is bool
+        && data.defaultPaymentMethod in ['cash', 'bank_transfer', 'payroll_deduction', 'card']
+        && data.receiptPrefix is string && data.receiptPrefix.size() >= 1 && data.receiptPrefix.size() <= 16
+        && data.expiryReminderDays is int && data.expiryReminderDays >= 1 && data.expiryReminderDays <= 60
+        && data.lowStockAlertEnabled is bool
+        && data.pendingBadgeEnabled is bool
+        && isValidWorkerFormSettings(data.workerForm)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKitchenConfig(data) {
+      return data.keys().hasAll([
+          'companyName', 'companySubtitle', 'tagline', 'formTitle', 'currency',
+          'breakfastPriceAed', 'lunchPriceAed', 'dinnerPriceAed', 'workLocations',
+          'formEnabled', 'declarationText', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'companyName', 'companySubtitle', 'tagline', 'formTitle', 'currency',
+          'breakfastPriceAed', 'lunchPriceAed', 'dinnerPriceAed', 'workLocations',
+          'buildingOptions', 'roomOptions', 'emiratesIdRequired', 'companyNameRequired',
+          'emiratesIdPhotoVisible', 'emiratesIdPhotoRequired',
+          'rulesEnabled', 'rulesTitle', 'rulesText',
+          'formEnabled', 'declarationText', 'updatedAt'
+        ])
+        && data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 120
+        && data.companySubtitle is string && data.companySubtitle.size() <= 160
+        && data.tagline is string && data.tagline.size() <= 140
+        && data.formTitle is string && data.formTitle.size() >= 1 && data.formTitle.size() <= 120
+        && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 10
+        && data.breakfastPriceAed is number && data.breakfastPriceAed >= 0 && data.breakfastPriceAed <= 5000
+        && data.lunchPriceAed is number && data.lunchPriceAed >= 0 && data.lunchPriceAed <= 5000
+        && data.dinnerPriceAed is number && data.dinnerPriceAed >= 0 && data.dinnerPriceAed <= 5000
+        && data.workLocations is list && data.workLocations.size() <= 50 && (data.workLocations.size() == 0 || data.workLocations[0] is string)
+        && (!('buildingOptions' in data) || (data.buildingOptions is list && data.buildingOptions.size() <= 60 && (data.buildingOptions.size() == 0 || data.buildingOptions[0] is string)))
+        && (!('roomOptions' in data) || (data.roomOptions is list && data.roomOptions.size() <= 80 && (data.roomOptions.size() == 0 || data.roomOptions[0] is string)))
+        && (!('emiratesIdRequired' in data) || data.emiratesIdRequired is bool)
+        && (!('companyNameRequired' in data) || data.companyNameRequired is bool)
+        && (!('emiratesIdPhotoVisible' in data) || data.emiratesIdPhotoVisible is bool)
+        && (!('emiratesIdPhotoRequired' in data) || data.emiratesIdPhotoRequired is bool)
+        && (!('rulesEnabled' in data) || data.rulesEnabled is bool)
+        && isOptString(data, 'rulesTitle', 120)
+        && isOptString(data, 'rulesText', 2000)
+        && data.formEnabled is bool
+        && data.declarationText is string && data.declarationText.size() <= 400
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMealRequest(data) {
+      return data.keys().hasAll([
+          'employeeName', 'phone', 'staffId', 'location', 'buildingFlat', 'roomNumber',
+          'startDate', 'requestType', 'breakfast', 'lunch', 'dinner',
+          'breakfastPriceAed', 'lunchPriceAed', 'dinnerPriceAed', 'totalAmountAed',
+          'declarationAccepted', 'status', 'submittedDate', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'employeeName', 'nationality', 'phone', 'staffId', 'emiratesId', 'companyName', 'location', 'otherLocation', 'buildingFlat',
+          'roomNumber', 'startDate', 'endDate', 'requestType', 'otherRequestDetails', 'breakfast',
+          'lunch', 'dinner', 'breakfastPriceAed', 'lunchPriceAed', 'dinnerPriceAed',
+          'totalAmountAed', 'declarationAccepted', 'photoData', 'status', 'adminNotes',
+          'submittedDate', 'createdAt', 'updatedAt'
+        ])
+        && data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 120
+        && isOptString(data, 'nationality', 60)
+        && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 30
+        && data.staffId is string && data.staffId.size() >= 1 && data.staffId.size() <= 40
+        && isOptString(data, 'emiratesId', 24)
+        && isOptString(data, 'companyName', 120)
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 120
+        && isOptString(data, 'otherLocation', 120)
+        && data.buildingFlat is string && data.buildingFlat.size() >= 1 && data.buildingFlat.size() <= 80
+        && data.roomNumber is string && data.roomNumber.size() >= 1 && data.roomNumber.size() <= 40
+        && data.startDate is string && data.startDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && (!('endDate' in data) || (data.endDate is string && data.endDate.size() <= 10 && (data.endDate == '' || data.endDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))))
+        && data.requestType in ['kitchen_meal', 'other']
+        && isOptString(data, 'otherRequestDetails', 300)
+        && data.breakfast is bool
+        && data.lunch is bool
+        && data.dinner is bool
+        && data.breakfastPriceAed is number && data.breakfastPriceAed >= 0 && data.breakfastPriceAed <= 5000
+        && data.lunchPriceAed is number && data.lunchPriceAed >= 0 && data.lunchPriceAed <= 5000
+        && data.dinnerPriceAed is number && data.dinnerPriceAed >= 0 && data.dinnerPriceAed <= 5000
+        && data.totalAmountAed is number && data.totalAmountAed >= 0 && data.totalAmountAed <= 15000
+        && data.declarationAccepted == true
+        && isOptString(data, 'photoData', 180000)
+        && data.status in ['pending', 'approved', 'rejected', 'completed']
+        && isOptString(data, 'adminNotes', 400)
+        && data.submittedDate is string && data.submittedDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function expectedMealTotal(data) {
+      return (data.breakfast ? data.breakfastPriceAed : 0)
+        + (data.lunch ? data.lunchPriceAed : 0)
+        + (data.dinner ? data.dinnerPriceAed : 0);
+    }
+
+    function matchesLiveKitchenConfig(data) {
+      let cfg = get(/databases/$(database)/documents/settings/kitchen).data;
+      return cfg.formEnabled == true
+        && data.breakfastPriceAed == cfg.breakfastPriceAed
+        && data.lunchPriceAed == cfg.lunchPriceAed
+        && data.dinnerPriceAed == cfg.dinnerPriceAed
+        && (data.totalAmountAed - expectedMealTotal(data)) <= 0.01
+        && (expectedMealTotal(data) - data.totalAmountAed) <= 0.01
+        && (!('emiratesIdRequired' in cfg) || cfg.emiratesIdRequired == false || ('emiratesId' in data && data.emiratesId is string && data.emiratesId.size() >= 1))
+        && (!('companyNameRequired' in cfg) || cfg.companyNameRequired == false || ('companyName' in data && data.companyName is string && data.companyName.size() >= 1));
+    }
+
+    function isValidWorkerPortalRequest(data) {
+      return data.keys().hasAll([
+          'type', 'employeeName', 'staffId', 'phone', 'status', 'submittedDate', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'type', 'employeeName', 'staffId', 'phone',
+          'breakfast', 'lunch', 'dinner',
+          'effectiveDate', 'returnDate', 'category', 'message',
+          'status', 'adminNotes', 'submittedDate', 'createdAt', 'updatedAt'
+        ])
+        && data.type in ['pause_meal', 'restart_meal', 'complaint']
+        && data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 120
+        && data.staffId is string && data.staffId.size() >= 1 && data.staffId.size() <= 40
+        && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 30
+        && (!('breakfast' in data) || data.breakfast is bool)
+        && (!('lunch' in data) || data.lunch is bool)
+        && (!('dinner' in data) || data.dinner is bool)
+        && (!('effectiveDate' in data) || (data.effectiveDate is string && data.effectiveDate.size() <= 10 && (data.effectiveDate == '' || data.effectiveDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))))
+        && (!('returnDate' in data) || (data.returnDate is string && data.returnDate.size() <= 10 && (data.returnDate == '' || data.returnDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))))
+        && isOptString(data, 'category', 60)
+        && isOptString(data, 'message', 600)
+        && data.status in ['pending', 'approved', 'resolved', 'rejected']
+        && isOptString(data, 'adminNotes', 400)
+        && data.submittedDate is string && data.submittedDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminLock(data) {
+      return data.keys().hasAll(['adminName', 'saltHex', 'hashHex', 'iterations', 'updatedAt'])
+        && data.keys().hasOnly(['adminName', 'saltHex', 'hashHex', 'iterations', 'updatedAt'])
+        && data.adminName is string && data.adminName.size() >= 2 && data.adminName.size() <= 60
+        && data.saltHex is string && data.saltHex.size() == 32 && data.saltHex.matches('^[a-f0-9]+$')
+        && data.hashHex is string && data.hashHex.size() == 64 && data.hashHex.matches('^[a-f0-9]+$')
+        && data.iterations is int && data.iterations >= 100000 && data.iterations <= 500000
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // RBAC Admins Registry
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isVerified() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isAdmin() && isValidAdminMember(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isAdmin() && isValidAdminMember(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // User Account Profiles
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isVerified() && (request.auth.uid == uid || isManager());
+      allow list: if isManager();
+      allow create: if isValidId(uid) && isVerified() && request.auth.uid == uid
+        && isValidUserAccount(incoming())
+        && incoming().uid == request.auth.uid
+        && (incoming().role == 'worker' || isBootstrapAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isValidUserAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isVerified() && request.auth.uid == uid
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'workerId', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // Food Packages (public catalog read so QR registration portal shows plans immediately)
+    match /packages/{packageId} {
+      allow get: if isValidId(packageId);
+      allow list: if true;
+      allow create: if isValidId(packageId) && isManager() && isValidPackage(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(packageId) && isManager() && isValidPackage(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(packageId) && isAdmin();
+    }
+
+    // Workers Directory & Application Records
+    match /workers/{workerId} {
+      allow get: if isValidId(workerId) && isVerified() && (isStaff() || existing().ownerUid == request.auth.uid);
+      allow list: if isVerified() && (isStaff() || resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(workerId) && isVerified() && isValidWorker(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time
+        && (
+          isManager() || (
+            incoming().ownerUid == request.auth.uid
+            && incoming().applicationStatus == 'pending'
+            && incoming().subscriptionStatus == 'inactive'
+            && incoming().totalPaidAed == 0
+          )
+        );
+      allow update: if isValidId(workerId) && isVerified() && isValidWorker(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isManager() || (
+            isStaff()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['lastMealDate', 'lastMealType', 'updatedAt'])
+          ) || (
+            existing().ownerUid == request.auth.uid
+            && existing().applicationStatus in ['pending', 'correction_requested']
+            && incoming().applicationStatus == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'employeeId', 'phone', 'roomNumber', 'villaNumber',
+              'companyName', 'projectName', 'department', 'designation', 'nationality', 'joiningDate',
+              'emiratesIdLast4', 'applicationStatus', 'hasProfilePhoto', 'hasEidFront',
+              'hasEidBack', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(workerId) && isAdmin();
+
+      // PII-Isolated KYC Subcollection (Emirates ID & Photos)
+      match /private/kyc {
+        allow get: if isValidId(workerId) && isVerified() && (
+          isManager() || existing().ownerUid == request.auth.uid
+        );
+        allow list: if false;
+        allow create: if isValidId(workerId) && isVerified() && isValidWorkerKyc(incoming())
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/workers/$(workerId))
+          && (
+            isManager() || (
+              incoming().ownerUid == request.auth.uid
+              && get(/databases/$(database)/documents/workers/$(workerId)).data.ownerUid == request.auth.uid
+            )
+          );
+        allow update: if isValidId(workerId) && isVerified() && isValidWorkerKyc(incoming())
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().updatedAt == request.time
+          && (isManager() || existing().ownerUid == request.auth.uid);
+        allow delete: if isValidId(workerId) && isAdmin();
+      }
+    }
+
+    // Worker Subscriptions
+    match /subscriptions/{subscriptionId} {
+      allow get: if isValidId(subscriptionId) && isVerified() && (isStaff() || existing().ownerUid == request.auth.uid);
+      allow list: if isVerified() && (isStaff() || resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(subscriptionId) && isVerified() && isValidSubscription(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/workers/$(incoming().workerId))
+        && exists(/databases/$(database)/documents/packages/$(incoming().packageId))
+        && (
+          isManager() || (
+            incoming().ownerUid == request.auth.uid
+            && get(/databases/$(database)/documents/workers/$(incoming().workerId)).data.ownerUid == request.auth.uid
+            && incoming().status == 'pending'
+            && incoming().amountPaidAed == 0
+            && incoming().paymentStatus == 'unpaid'
+            && incoming().mealsConsumed == 0
+          )
+        );
+      allow update: if isValidId(subscriptionId) && isVerified() && isValidSubscription(incoming())
+        && incoming().workerId == existing().workerId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isManager() || (
+            isStaff()
+            && existing().status == 'active'
+            && incoming().mealsConsumed == existing().mealsConsumed + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['mealsConsumed', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(subscriptionId) && isAdmin();
+    }
+
+    // Meal Distribution Logs (Deterministic ID prevents duplicate meals)
+    match /mealLogs/{logId} {
+      allow get: if isValidId(logId) && isVerified() && (isStaff() || existing().ownerUid == request.auth.uid);
+      allow list: if isVerified() && (isStaff() || resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(logId) && isStaff() && isValidMealLog(incoming())
+        && logId == (incoming().workerId + '_' + incoming().dateKey + '_' + incoming().mealType)
+        && incoming().servedAt == request.time
+        && exists(/databases/$(database)/documents/workers/$(incoming().workerId))
+        && get(/databases/$(database)/documents/workers/$(incoming().workerId)).data.applicationStatus == 'approved'
+        && get(/databases/$(database)/documents/workers/$(incoming().workerId)).data.subscriptionStatus == 'active';
+      allow update, delete: if false;
+    }
+
+    // Payments Ledger
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isVerified() && (isManager() || existing().ownerUid == request.auth.uid);
+      allow list: if isVerified() && (isManager() || resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(paymentId) && isManager() && isValidPayment(incoming()) && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Food Stock & Inventory
+    match /stockItems/{itemId} {
+      allow get: if isValidId(itemId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(itemId) && isManager() && isValidStockItem(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId) && isManager() && isValidStockItem(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // Pre-Aggregated Daily Stats
+    match /dailyStats/{dateKey} {
+      allow get: if isValidId(dateKey) && isStaff();
+      allow list: if isStaff();
+      allow create, update: if isValidId(dateKey) && isStaff() && isValidDailyStat(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // Worker Daily Attendance
+    match /attendance/{attendanceId} {
+      allow get: if isValidId(attendanceId) && isStaff();
+      allow list: if isStaff();
+      allow create, update: if isValidId(attendanceId) && isStaff() && isValidAttendance(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // Global Dashboard Summary Counter
+    match /counters/dashboard {
+      allow get: if isStaff();
+      allow list: if false;
+      allow create, update: if isManager() && isValidDashboardCounter(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Global App & Worker Registration Form Settings (public get so QR registration form applies live rules)
+    match /settings/global {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidAppSettings(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Live Kitchen Meal Request Form Configuration (prices in AED, work locations, branding)
+    match /settings/kitchen {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidKitchenConfig(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Protected second-step Admin Lock credential hash (strictly staff read, admin write, zero public access)
+    match /settings/adminLock {
+      allow get: if isStaff();
+      allow list: if false;
+      allow create: if isAdmin() && isValidAdminLock(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidAdminLock(incoming()) && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['adminName', 'saltHex', 'hashHex', 'iterations', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Online Kitchen Meal Request Applications (public submit verified against live prices; PII reads restricted to staff/admin)
+    match /mealRequests/{requestId} {
+      allow get: if isValidId(requestId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(requestId)
+        && isValidMealRequest(incoming())
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/settings/kitchen)
+        && matchesLiveKitchenConfig(incoming())
+        && (incoming().requestType == 'other' || incoming().breakfast || incoming().lunch || incoming().dinner);
+      allow update: if isValidId(requestId)
+        && isManager()
+        && isValidMealRequest(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'employeeName', 'nationality', 'phone', 'staffId', 'emiratesId', 'companyName', 'location', 'otherLocation', 'buildingFlat',
+          'roomNumber', 'startDate', 'endDate', 'requestType', 'otherRequestDetails', 'breakfast',
+          'lunch', 'dinner', 'breakfastPriceAed', 'lunchPriceAed', 'dinnerPriceAed',
+          'totalAmountAed', 'status', 'adminNotes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // Public QR Worker Portal Requests (Pause Meal, Restart Meal, Complaint)
+    // Public create only with strict schema validation; zero public reads to protect worker PII.
+    match /workerRequests/{requestId} {
+      allow get: if isValidId(requestId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(requestId)
+        && isValidWorkerPortalRequest(incoming())
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().type == 'complaint' && 'message' in incoming() && incoming().message is string && incoming().message.size() >= 3)
+          || (
+            incoming().type in ['pause_meal', 'restart_meal']
+            && 'effectiveDate' in incoming()
+            && incoming().effectiveDate is string
+            && incoming().effectiveDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+            && (incoming().breakfast == true || incoming().lunch == true || incoming().dinner == true)
+          )
+        );
+      allow update: if isValidId(requestId)
+        && isManager()
+        && isValidWorkerPortalRequest(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt']);
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+  }
+}

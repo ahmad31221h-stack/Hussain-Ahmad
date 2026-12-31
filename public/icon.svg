@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AL WAFA STER Catering">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0A3B7A" />
+      <stop offset="100%" stop-color="#0057C2" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bg)" />
+  <g transform="translate(96, 128)" fill="none" stroke="#ffffff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M56 220 C120 180, 200 180, 264 220" stroke="#78D246" stroke-width="22" />
+    <path d="M160 176 V112" />
+    <circle cx="160" cy="84" r="38" fill="#ffffff" stroke="none" />
+    <path d="M64 176 V72 C64 46, 108 46, 108 72 V112 C108 134, 86 144, 64 144" />
+    <path d="M256 176 V56" />
+    <path d="M236 56 V96 C236 112, 246 122, 256 122 C266 122, 276 112, 276 96 V56" />
+  </g>
+</svg>
