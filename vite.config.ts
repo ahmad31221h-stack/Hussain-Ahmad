@@ -81,11 +81,9 @@ export default defineConfig(() => {
           type: 'module',
         },
       }),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // Ensure private chat attachments (if ever present) are never shipped in dist/.
       {
-        name: 'copy-unbundled-src-assets',
+        name: 'strip-private-dist-assets',
         apply: 'build',
         closeBundle(error?: Error): void {
           if (error) {
@@ -96,11 +94,6 @@ export default defineConfig(() => {
           const distAiStudioAssets = path.resolve(distDir, 'assets/aistudio');
           if (fs.existsSync(distAiStudioAssets)) {
             fs.rmSync(distAiStudioAssets, {recursive: true, force: true});
-          }
-          const srcAssets = path.resolve(rootDir, 'src/assets');
-          const distAssets = path.resolve(distDir, 'src/assets');
-          if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
         },
       },
