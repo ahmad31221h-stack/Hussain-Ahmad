@@ -286,16 +286,16 @@ export default function App() {
 
   const loadPublicPackages = useCallback(async () => {
     try {
-      const [pkgs, cfg] = await Promise.all([
-        listPackages(false),
-        getAppSettings(),
-      ]);
-      setPackages(pkgs);
+      const cfg = await getAppSettings();
       setAppSettings(cfg);
+      if (isRegisterParam || showPublicRegister) {
+        const pkgs = await listPackages(false);
+        setPackages(pkgs);
+      }
     } catch {
       // silent before auth
     }
-  }, []);
+  }, [isRegisterParam, showPublicRegister]);
 
   useEffect(() => {
     void loadPublicPackages();

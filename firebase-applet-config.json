@@ -1,12 +1,13 @@
 {
-  "projectId": "cohesive-ivy-64flp",
-  "appId": "1:692299550077:web:3341529eb0f747e3dd9014",
-  "apiKey": "AIzaSyAcEgQ6wIMerRkWYtSA4Y641ttDFo2lTxc",
-  "authDomain": "cohesive-ivy-64flp.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-40f0a42d-68c6-4aa9-a441-8ec9a7faef1f",
-  "storageBucket": "cohesive-ivy-64flp.firebasestorage.app",
-  "messagingSenderId": "692299550077",
+  "projectId": "hussain-ahmad-841de",
+  "appId": "1:358765600779:web:f9178f774684181f97670e",
+  "apiKey": "AIzaSyBxW70nOo5Fu2-9VqXUkuHXnussXXDSSuc",
+  "authDomain": "hussain-ahmad-841de.firebaseapp.com",
+  "databaseURL": "https://hussain-ahmad-841de-default-rtdb.firebaseio.com",
+  "firestoreDatabaseId": "",
+  "storageBucket": "hussain-ahmad-841de.firebasestorage.app",
+  "messagingSenderId": "358765600779",
   "measurementId": "",
-  "oAuthClientId": "692299550077-t7ks94lgnn112u27gfq5umris5ngb28r.apps.googleusercontent.com",
+  "oAuthClientId": "",
   "recaptchaSiteKey": ""
 }
