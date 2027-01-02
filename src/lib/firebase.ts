@@ -8,12 +8,35 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager,
 } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
+import rawFirebaseConfig from '../../firebase-applet-config.json';
+
+const fileCfg = rawFirebaseConfig as {
+  apiKey?: string;
+  authDomain?: string;
+  databaseURL?: string;
+  projectId?: string;
+  storageBucket?: string;
+  messagingSenderId?: string;
+  appId?: string;
+  firestoreDatabaseId?: string;
+};
+
+const env = import.meta.env as Record<string, string | undefined>;
+
+const firebaseConfig = {
+  apiKey: env.VITE_FIREBASE_API_KEY?.trim() || fileCfg.apiKey,
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN?.trim() || fileCfg.authDomain,
+  databaseURL: env.VITE_FIREBASE_DATABASE_URL?.trim() || fileCfg.databaseURL,
+  projectId: env.VITE_FIREBASE_PROJECT_ID?.trim() || fileCfg.projectId,
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET?.trim() || fileCfg.storageBucket,
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID?.trim() || fileCfg.messagingSenderId,
+  appId: env.VITE_FIREBASE_APP_ID?.trim() || fileCfg.appId,
+};
 
 const app = initializeApp(firebaseConfig);
 const rawDatabaseId = (
-  firebaseConfig as { firestoreDatabaseId?: string }
-).firestoreDatabaseId?.trim();
+  env.VITE_FIREBASE_FIRESTORE_DATABASE_ID ?? fileCfg.firestoreDatabaseId
+)?.trim();
 const databaseId =
   rawDatabaseId && rawDatabaseId !== '(default)' ? rawDatabaseId : undefined;
 

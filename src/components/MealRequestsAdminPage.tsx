@@ -159,7 +159,7 @@ export function MealRequestsAdminPage({
   const [locationFilter, setLocationFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<'all' | MealRequestStatus>('all');
 
-  // Share QR (always targets the live public Netlify URL, never the private preview link)
+  // Share QR (uses saved public site URL or current production origin on Render)
   const [copiedLink, setCopiedLink] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [publicSiteUrl, setPublicSiteUrl] = useState<string>(() => getPublicSiteBaseUrl());
@@ -171,7 +171,7 @@ export function MealRequestsAdminPage({
   const handleSaveSiteUrl = () => {
     const saved = savePublicSiteBaseUrl(siteUrlInput);
     if (!saved) {
-      setError('Please enter a valid website URL (e.g. https://regal-pegasus-589cfb.netlify.app).');
+      setError('Please enter a valid website URL (e.g. https://your-app.onrender.com).');
       return;
     }
     setError('');
@@ -844,7 +844,7 @@ export function MealRequestsAdminPage({
               type="url"
               value={siteUrlInput}
               onChange={(e) => setSiteUrlInput(e.target.value)}
-              placeholder="https://regal-pegasus-589cfb.netlify.app"
+              placeholder="https://your-app.onrender.com"
               className="flex-1 min-w-0 h-8 px-2.5 text-xs font-mono rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
             />
             <div className="flex items-center gap-1.5 shrink-0">

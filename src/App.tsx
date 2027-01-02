@@ -55,6 +55,7 @@ import {
   seedDefaultCatalogIfNeeded,
 } from './services/cateringService';
 import {
+  ensureKitchenConfigInitialized,
   subscribeKitchenConfig,
   subscribeMealRequests,
   syncSingleMealRequest,
@@ -340,9 +341,18 @@ export default function App() {
     });
   }, []);
 
-  // Keep meal requests synced live from Firestore when authenticated staff is online
+  // Keep meal requests synced live from Firestore when authenticated staff is online.
+  // On a brand-new Firebase database, bootstrap settings/kitchen once for admins so
+  // worker meal request submissions pass firestore.rules immediately.
+  const kitchenBootstrappedRef = useRef(false);
   useEffect(() => {
     if (!user || role === 'worker') return;
+    if ((role === 'admin' || role === 'super_admin') && !kitchenBootstrappedRef.current) {
+      kitchenBootstrappedRef.current = true;
+      void ensureKitchenConfigInitialized().then((cfg) => {
+        if (cfg) setKitchenConfig(cfg);
+      });
+    }
     void flushOfflineQueue({ force: true });
     return subscribeMealRequests(
       (items) => setMealRequests(items),

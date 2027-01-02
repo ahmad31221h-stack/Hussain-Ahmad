@@ -16,10 +16,15 @@ import {
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { todayKey } from '../lib/imageUtils';
 import {
+  DEFAULT_KITCHEN_RULES_TEXT,
+  DEFAULT_KITCHEN_RULES_TITLE,
   KitchenConfig,
   MealRequest,
   MealRequestStatus,
   MealRequestType,
+  STARTER_BUILDING_OPTIONS,
+  STARTER_ROOM_OPTIONS,
+  STARTER_WORK_LOCATIONS,
 } from '../types/catering';
 import {
   deleteLocalEidPhotos,
@@ -205,6 +210,51 @@ export async function saveKitchenConfig(input: Partial<KitchenConfig>): Promise<
       return clean;
     }
     handleFirestoreError(error, OperationType.WRITE, 'settings/kitchen');
+  }
+}
+
+export const DEFAULT_KITCHEN_CONFIG: KitchenConfig = {
+  companyName: 'AL WAFA STER',
+  companySubtitle: 'Cleaning & Security Services LLC',
+  tagline: 'Together for a Healthier Workplace',
+  formTitle: 'Kitchen Meal Request Form',
+  currency: 'AED',
+  breakfastPriceAed: 0,
+  lunchPriceAed: 0,
+  dinnerPriceAed: 0,
+  workLocations: [...STARTER_WORK_LOCATIONS],
+  buildingOptions: [...STARTER_BUILDING_OPTIONS],
+  roomOptions: [...STARTER_ROOM_OPTIONS],
+  emiratesIdRequired: false,
+  companyNameRequired: false,
+  emiratesIdPhotoVisible: true,
+  emiratesIdPhotoRequired: false,
+  rulesEnabled: true,
+  rulesTitle: DEFAULT_KITCHEN_RULES_TITLE,
+  rulesText: DEFAULT_KITCHEN_RULES_TEXT,
+  formEnabled: true,
+  declarationText:
+    'I hereby request to start taking meals from the kitchen from the above date.',
+};
+
+/**
+ * Ensures settings/kitchen exists on a brand-new Firebase project so
+ * firestore.rules `matchesLiveKitchenConfig` allows public meal request
+ * submissions immediately without requiring manual first-time save.
+ * Never overwrites an existing document.
+ */
+export async function ensureKitchenConfigInitialized(): Promise<KitchenConfig | null> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
+  try {
+    const snap = await withNetworkTimeout(getDocFromServer(KITCHEN_CONFIG_REF()), 5000);
+    if (snap.exists()) {
+      const existing = sanitizeKitchenConfig(snap.data() as Partial<KitchenConfig>);
+      writeCachedKitchenConfig(existing);
+      return existing;
+    }
+    return await saveKitchenConfig(DEFAULT_KITCHEN_CONFIG);
+  } catch {
+    return null;
   }
 }
 
